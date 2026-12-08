@@ -75,6 +75,7 @@ YAML
 
 register_in_git() {
   local request_target="gitops/tenant-requests/$TENANT"
+  local attempt
 
   [[ -d "$ROOT/$request_target" ]] \
     || die "Tenant request directory not found: $request_target"
@@ -88,14 +89,35 @@ register_in_git() {
     -- "$request_target"
 
   if [[ "$PUSH" -eq 1 ]]; then
-    git -C "$ROOT" push origin "$GIT_BRANCH"
-    log "Tenant request pushed to origin/$GIT_BRANCH"
+    for attempt in 1 2 3; do
+      log "Fetching latest GitHub branch..."
+
+      git -C "$ROOT" fetch origin "$GIT_BRANCH" \
+        || die "Unable to fetch latest GitHub branch."
+
+      log "Rebasing onto origin/$GIT_BRANCH..."
+
+      if ! git -C "$ROOT" rebase "origin/$GIT_BRANCH"; then
+        git -C "$ROOT" rebase --abort >/dev/null 2>&1 || true
+        die "Rebase conflict. Manual resolution is required."
+      fi
+
+      log "Pushing tenant registration..."
+
+      if git -C "$ROOT" push origin "$GIT_BRANCH"; then
+        log "Tenant request pushed to origin/$GIT_BRANCH"
+        return 0
+      fi
+
+      warn "Push attempt $attempt failed. Retrying..."
+    done
+
+    die "Push failed after 3 attempts."
   else
     log "Committed locally only (--no-push)."
     log "Push with: git push origin $GIT_BRANCH"
   fi
 }
-
 # -----------------------------------------------------------------
 # Post-deployment verification.
 # Call this only after the tenant has been promoted into gitops/tenants/.

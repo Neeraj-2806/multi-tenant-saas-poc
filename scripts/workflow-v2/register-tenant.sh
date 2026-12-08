@@ -2,6 +2,7 @@
 #!/usr/bin/env bash
 # V2: Register a tenant request in Git.
 # Does not provision Kubernetes, PostgreSQL, or Dragonfly.
+# Git synchronization is handled by register_in_git() in provisioning/gitops.sh.
 
 set -euo pipefail
 umask 077
@@ -20,7 +21,10 @@ for arg in "$@"; do
     --no-push) PUSH=0 ;;
     --dry-run) DRY_RUN=1 ;;
     -*) die "Unknown option: $arg" ;;
-    *) TENANT="$arg" ;;
+    *) 
+      [[ -z "$TENANT" ]] || die "Only one tenant name is allowed."
+      TENANT="$arg"
+      ;;
   esac
 done
 
@@ -39,6 +43,7 @@ CURRENT_BRANCH="$(git -C "$ROOT" branch --show-current)"
 [[ "$CURRENT_BRANCH" == "$GIT_BRANCH" ]] \
   || die "Expected branch $GIT_BRANCH, current branch is $CURRENT_BRANCH"
 
+# Protect existing tracked changes.
 git -C "$ROOT" diff --quiet \
   || die "Uncommitted tracked changes found."
 
@@ -55,6 +60,7 @@ log "Preparing tenant registration request: $TENANT"
 
 source "$ROOT/scripts/workflow-v2/provisioning/gitops.sh"
 
+# Generate tenant registration files.
 generate_values
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
@@ -63,6 +69,7 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   exit 0
 fi
 
+# Commit, synchronize with GitHub and push.
 register_in_git
 
 log "Tenant request $TENANT registered successfully."
