@@ -16,7 +16,7 @@ DF_LOCK_HOLDER=""
 
 acquire_dragonfly_lock() {
   local now
-  now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  now="$(date -u +%Y-%m-%dT%H:%M:%S.%6NZ)"
 
   DF_LOCK_HOLDER="${HOSTNAME:-tenant-onboarding}-$$"
 
