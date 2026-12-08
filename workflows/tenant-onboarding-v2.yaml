@@ -1,0 +1,251 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+
+metadata:
+  generateName: tenant-onboarding-v2-
+  namespace: argo
+
+spec:
+  serviceAccountName: tenant-onboarding
+
+  entrypoint: onboard-tenant
+
+  arguments:
+    parameters:
+      - name: tenant
+
+  templates:
+
+    # --------------------------------------------------
+    # Main workflow: sequential orchestration
+    # --------------------------------------------------
+
+    - name: onboard-tenant
+
+      steps:
+
+        - - name: preflight
+            template: run-provision-step
+            arguments:
+              parameters:
+                - name: tenant
+                  value: "{{workflow.parameters.tenant}}"
+                - name: action
+                  value: preflight
+
+        - - name: namespace
+            template: run-provision-step
+            arguments:
+              parameters:
+                - name: tenant
+                  value: "{{workflow.parameters.tenant}}"
+                - name: action
+                  value: namespace
+
+        - - name: postgres
+            template: run-provision-step
+            arguments:
+              parameters:
+                - name: tenant
+                  value: "{{workflow.parameters.tenant}}"
+                - name: action
+                  value: postgres
+
+        - - name: dragonfly
+            template: run-provision-step
+            arguments:
+              parameters:
+                - name: tenant
+                  value: "{{workflow.parameters.tenant}}"
+                - name: action
+                  value: dragonfly
+
+        - - name: promote
+            template: promote-tenant
+            arguments:
+              parameters:
+                - name: tenant
+                  value: "{{workflow.parameters.tenant}}"
+
+    # --------------------------------------------------
+    # Provisioning steps
+    # Each invocation runs in its own Pod.
+    # --------------------------------------------------
+
+    - name: run-provision-step
+
+      inputs:
+        parameters:
+          - name: tenant
+          - name: action
+
+      container:
+        image: tenant-onboarding:v1
+        imagePullPolicy: IfNotPresent
+
+        command:
+          - /bin/bash
+          - -c
+
+        args:
+          - |
+            set -euo pipefail
+
+            export KUBECONFIG=/tmp/in-cluster-kubeconfig
+
+            kubectl config set-cluster in-cluster \
+              --server="https://${KUBERNETES_SERVICE_HOST}:${KUBERNETES_SERVICE_PORT}" \
+              --certificate-authority=/var/run/secrets/kubernetes.io/serviceaccount/ca.crt \
+              --embed-certs=true
+
+            kubectl config set-credentials pod-service-account \
+              --token="$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)"
+
+            kubectl config set-context in-cluster \
+              --cluster=in-cluster \
+              --user=pod-service-account \
+              --namespace=argo
+
+            kubectl config use-context in-cluster
+
+            echo "Cloning V2 repository..."
+
+            mkdir -p /workspace
+
+            git clone \
+              --branch argo-workflow-v2 \
+              --single-branch \
+              https://github.com/Neeraj-2806/multi-tenant-saas-poc.git \
+              /workspace/repo
+
+            cd /workspace/repo
+
+            export ROOT="$PWD"
+            export TENANT="{{inputs.parameters.tenant}}"
+            export GIT_BRANCH="argo-workflow-v2"
+
+            source scripts/workflow-v2/lib/common.sh
+            source scripts/workflow-v2/lib/config.sh
+
+            ACTION="{{inputs.parameters.action}}"
+
+            echo "Executing V2 action: $ACTION"
+
+            case "$ACTION" in
+
+              preflight)
+                source scripts/workflow-v2/provisioning/preflight.sh
+                preflight
+                ;;
+
+              namespace)
+                source scripts/workflow-v2/provisioning/namespace.sh
+                provision_namespace
+                ;;
+
+              postgres)
+                source scripts/workflow-v2/provisioning/postgres.sh
+                provision_postgres
+                ;;
+
+              dragonfly)
+                source scripts/workflow-v2/provisioning/dragonfly.sh
+                provision_dragonfly
+                ;;
+
+              *)
+                echo "Unknown provisioning action: $ACTION"
+                exit 1
+                ;;
+
+            esac
+
+            echo "Step $ACTION completed successfully."
+
+        env:
+          - name: TENANT
+            value: "{{inputs.parameters.tenant}}"
+
+    # --------------------------------------------------
+    # GitOps promotion
+    # Runs only after all provisioning steps succeed.
+    # --------------------------------------------------
+
+    - name: promote-tenant
+
+      inputs:
+        parameters:
+          - name: tenant
+
+      container:
+        image: tenant-onboarding:v1
+        imagePullPolicy: IfNotPresent
+
+        command:
+          - /bin/bash
+          - -c
+
+        args:
+          - |
+            set -euo pipefail
+
+            echo "Cloning V2 repository for GitOps promotion..."
+
+            mkdir -p /workspace
+
+            git clone \
+              --branch argo-workflow-v2 \
+              --single-branch \
+              https://github.com/Neeraj-2806/multi-tenant-saas-poc.git \
+              /workspace/repo
+
+            cd /workspace/repo
+
+            export ROOT="$PWD"
+            export TENANT="{{inputs.parameters.tenant}}"
+            export GIT_BRANCH="argo-workflow-v2"
+
+            source scripts/workflow-v2/lib/common.sh
+            source scripts/workflow-v2/lib/config.sh
+
+            echo "Checking tenant request..."
+
+            [[ -d "$TARGET" ]] \
+              || die "Tenant request does not exist: $TARGET"
+
+            [[ -f "$TARGET/tenant.yaml" ]] \
+              || die "Tenant request is missing tenant.yaml"
+
+            [[ ! -e "$DEPLOY_TARGET" ]] \
+              || die "Deployment directory already exists: $DEPLOY_TARGET"
+
+            echo "Promoting tenant configuration..."
+
+            mkdir -p "$(dirname "$DEPLOY_TARGET")"
+
+            cp -a "$TARGET" "$DEPLOY_TARGET"
+
+            git config user.name "tenant-onboarding"
+            git config user.email "tenant-onboarding@localhost"
+
+            git config credential.helper \
+              '!f() { echo username=x-access-token; echo "password=$GITHUB_TOKEN"; }; f'
+
+            git add -- "gitops/tenants/$TENANT"
+
+            git commit \
+              -m "Promote tenant $TENANT after provisioning"
+
+            git push origin "$GIT_BRANCH"
+
+            echo "Tenant successfully promoted to gitops/tenants/$TENANT"
+
+        env:
+          - name: TENANT
+            value: "{{inputs.parameters.tenant}}"
+
+          - name: GITHUB_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: github-token
+                key: token
