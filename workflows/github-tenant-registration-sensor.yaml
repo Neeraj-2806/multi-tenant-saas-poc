@@ -1,0 +1,49 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Sensor
+metadata:
+  name: github-tenant-registration
+  namespace: argo-events
+spec:
+  template:
+    serviceAccountName: operate-workflow-sa
+
+  dependencies:
+    - name: tenant-registration
+      eventSourceName: github
+      eventName: tenant-requests
+      filters:
+        data:
+          - path: body.ref
+            type: string
+            value:
+              - "refs/heads/argo-workflow-v2"
+          - path: body.head_commit.message
+            type: string
+            value:
+              - "^Register tenant request tenant-[a-z0-9]{1,20}$"
+
+  triggers:
+    - template:
+        name: submit-tenant-onboarding
+        argoWorkflow:
+          operation: submit
+          source:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                generateName: tenant-onboarding-v2-
+                namespace: argo
+              spec:
+                workflowTemplateRef:
+                  name: tenant-onboarding-v2
+                arguments:
+                  parameters:
+                    - name: tenant
+                      value: ""
+          parameters:
+            - src:
+                dependencyName: tenant-registration
+                dataKey: body.head_commit.message
+                dataTemplate: '{{ trimPrefix "Register tenant request " .Input.body.head_commit.message }}'
+              dest: spec.arguments.parameters.0.value

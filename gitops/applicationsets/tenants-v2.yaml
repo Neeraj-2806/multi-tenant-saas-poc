@@ -1,0 +1,56 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: tenant-applications-v2
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions:
+    - missingkey=error
+
+  generators:
+    - matrix:
+        generators:
+          - git:
+              repoURL: https://github.com/Neeraj-2806/multi-tenant-saas-poc.git
+              revision: argo-workflow-v2
+              files:
+                - path: gitops/tenants/*/tenant.yaml
+
+          - list:
+              elements:
+                - service: asset-service
+                - service: incident-service
+                - service: frontend
+
+  template:
+    metadata:
+      name: '{{ .tenant }}-{{ .service }}'
+      namespace: argocd
+
+    spec:
+      project: default
+
+      sources:
+        - repoURL: https://github.com/Neeraj-2806/multi-tenant-saas-poc.git
+          targetRevision: argo-workflow-v2
+          path: 'src/{{ .service }}/chart'
+          helm:
+            releaseName: '{{ .service }}'
+            valueFiles:
+              - '$values/gitops/tenants/{{ .tenant }}/values/{{ .service }}.yaml'
+
+        - repoURL: https://github.com/Neeraj-2806/multi-tenant-saas-poc.git
+          targetRevision: argo-workflow-v2
+          ref: values
+
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ .tenant }}'
+
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
