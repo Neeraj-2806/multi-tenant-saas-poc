@@ -1,0 +1,69 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Sensor
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"argoproj.io/v1alpha1","kind":"Sensor","metadata":{"annotations":{},"name":"github-tenant-registration","namespace":"argo-events"},"spec":{"dependencies":[{"eventName":"tenant-requests","eventSourceName":"github","filters":{"data":[{"path":"body.ref","type":"string","value":["refs/heads/argo-workflow-v2"]},{"path":"body.head_commit.message","type":"string","value":["^Register tenant request tenant-[a-z0-9]{1,20}$"]}]},"name":"tenant-registration"}],"template":{"serviceAccountName":"operate-workflow-sa"},"triggers":[{"template":{"argoWorkflow":{"operation":"submit","parameters":[{"dest":"spec.arguments.parameters.0.value","src":{"dataKey":"body.head_commit.message","dataTemplate":"{{ trimPrefix \"Register tenant request \" .Input.body.head_commit.message }}","dependencyName":"tenant-registration"}}],"source":{"resource":{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow","metadata":{"generateName":"tenant-onboarding-v2-","namespace":"argo"},"spec":{"arguments":{"parameters":[{"name":"tenant","value":""}]},"workflowTemplateRef":{"name":"tenant-onboarding-v2"}}}}},"name":"submit-tenant-onboarding"}}]}}
+  creationTimestamp: "2026-12-08T07:24:52Z"
+  finalizers:
+  - sensor-controller
+  generation: 3
+  name: github-tenant-registration
+  namespace: argo-events
+  resourceVersion: "747399"
+  uid: e5795437-8a91-487d-89d4-68da4caafae7
+spec:
+  dependencies:
+  - eventName: tenant-requests
+    eventSourceName: github
+    filters:
+      data:
+      - path: body.ref
+        type: string
+        value:
+        - refs/heads/argo-workflow-v2
+      - path: body.head_commit.message
+        type: string
+        value:
+        - ^Register tenant request tenant-[a-z0-9]{1,20}$
+    name: tenant-registration
+  loggingFields: null
+  template:
+    serviceAccountName: operate-workflow-sa
+  triggers:
+  - template:
+      argoWorkflow:
+        operation: submit
+        parameters:
+        - dest: spec.arguments.parameters.0.value
+          src:
+            dataKey: body.head_commit.message
+            dataTemplate: '{{ trimPrefix "Register tenant request " .Input.body.head_commit.message
+              }}'
+            dependencyName: tenant-registration
+        source:
+          resource:
+            apiVersion: argoproj.io/v1alpha1
+            kind: Workflow
+            metadata:
+              generateName: tenant-onboarding-v2-
+              namespace: argo
+            spec:
+              arguments:
+                parameters:
+                - name: tenant
+                  value: ""
+              workflowTemplateRef:
+                name: tenant-onboarding-v2
+      name: submit-tenant-onboarding
+status:
+  conditions:
+  - lastTransitionTime: "2026-12-12T06:09:52Z"
+    status: "True"
+    type: DependenciesProvided
+  - lastTransitionTime: "2026-12-12T06:09:52Z"
+    status: "True"
+    type: Deployed
+  - lastTransitionTime: "2026-12-12T06:09:52Z"
+    status: "True"
+    type: TriggersProvided

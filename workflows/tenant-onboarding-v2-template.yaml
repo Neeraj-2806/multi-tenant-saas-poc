@@ -124,8 +124,8 @@ spec:
             export TENANT="{{inputs.parameters.tenant}}"
             export GIT_BRANCH="argo-workflow-v2"
 
-            source scripts/workflow-v2/lib/common.sh
-            source scripts/workflow-v2/lib/config.sh
+            source scripts/tenant-onboarding/lib/common.sh
+            source scripts/tenant-onboarding/lib/config.sh
 
             ACTION="{{inputs.parameters.action}}"
 
@@ -134,22 +134,22 @@ spec:
             case "$ACTION" in
 
               preflight)
-                source scripts/workflow-v2/provisioning/preflight.sh
+                source scripts/tenant-onboarding/provisioning/preflight.sh
                 preflight
                 ;;
 
               namespace)
-                source scripts/workflow-v2/provisioning/namespace.sh
+                source scripts/tenant-onboarding/provisioning/namespace.sh
                 provision_namespace
                 ;;
 
               postgres)
-                source scripts/workflow-v2/provisioning/postgres.sh
+                source scripts/tenant-onboarding/provisioning/postgres.sh
                 provision_postgres
                 ;;
 
               dragonfly)
-                source scripts/workflow-v2/provisioning/dragonfly.sh
+                source scripts/tenant-onboarding/provisioning/dragonfly.sh
                 provision_dragonfly
                 ;;
 
@@ -205,8 +205,8 @@ spec:
             export TENANT="{{inputs.parameters.tenant}}"
             export GIT_BRANCH="argo-workflow-v2"
 
-            source scripts/workflow-v2/lib/common.sh
-            source scripts/workflow-v2/lib/config.sh
+            source scripts/tenant-onboarding/lib/common.sh
+            source scripts/tenant-onboarding/lib/config.sh
 
             echo "Checking tenant request..."
 

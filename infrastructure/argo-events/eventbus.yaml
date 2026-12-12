@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: EventBus
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"argoproj.io/v1alpha1","kind":"EventBus","metadata":{"annotations":{},"name":"default","namespace":"argo-events"},"spec":{"nats":{"native":{"auth":"token","replicas":3}}}}
+  creationTimestamp: "2026-12-08T06:42:16Z"
+  finalizers:
+  - eventbus-controller
+  generation: 1
+  name: default
+  namespace: argo-events
+  resourceVersion: "747400"
+  uid: 46310c06-a221-424b-973b-3a43eb99fb8e
+spec:
+  nats:
+    native:
+      auth: token
+      replicas: 3
+status:
+  conditions:
+  - lastTransitionTime: "2026-12-12T06:09:52Z"
+    status: "True"
+    type: Configured
+  - lastTransitionTime: "2026-12-12T06:09:52Z"
+    message: NATS is deployed
+    reason: Succeeded
+    status: "True"
+    type: Deployed
+  config:
+    nats:
+      accessSecret:
+        key: client-auth
+        name: eventbus-default-client
+      auth: token
+      clusterID: eventbus-default
+      url: nats://eventbus-default-stan-svc:4222

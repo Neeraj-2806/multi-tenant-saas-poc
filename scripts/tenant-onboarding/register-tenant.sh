@@ -10,7 +10,7 @@ umask 077
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-source "$ROOT/scripts/workflow-v2/lib/common.sh"
+source "$ROOT/scripts/tenant-onboarding/lib/common.sh"
 
 TENANT=""
 PUSH=1
@@ -33,7 +33,7 @@ done
 
 export TENANT ROOT
 
-source "$ROOT/scripts/workflow-v2/lib/config.sh"
+source "$ROOT/scripts/tenant-onboarding/lib/config.sh"
 
 # V2 development branch.
 GIT_BRANCH="argo-workflow-v2"
@@ -58,7 +58,7 @@ REQUEST_TARGET="$ROOT/gitops/tenant-requests/$TENANT"
 
 log "Preparing tenant registration request: $TENANT"
 
-source "$ROOT/scripts/workflow-v2/provisioning/gitops.sh"
+source "$ROOT/scripts/tenant-onboarding/provisioning/gitops.sh"
 
 # Generate tenant registration files.
 generate_values

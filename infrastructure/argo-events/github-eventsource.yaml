@@ -1,0 +1,49 @@
+apiVersion: argoproj.io/v1alpha1
+kind: EventSource
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"argoproj.io/v1alpha1","kind":"EventSource","metadata":{"annotations":{},"name":"github","namespace":"argo-events"},"spec":{"eventBusName":"default","github":{"tenant-requests":{"active":true,"contentType":"json","events":["push"],"repositories":[{"names":["multi-tenant-saas-poc"],"owner":"Neeraj-2806"}],"webhook":{"endpoint":"/push","method":"POST","port":"12000"},"webhookSecret":{"key":"secret","name":"github-webhook-secret"}}},"service":{"ports":[{"port":12000,"targetPort":12000}]}}}
+  creationTimestamp: "2026-12-08T06:59:52Z"
+  finalizers:
+  - eventsource-controller
+  generation: 2
+  name: github
+  namespace: argo-events
+  resourceVersion: "747398"
+  uid: cff400f5-431b-41e9-a878-0bd38d86f227
+spec:
+  eventBusName: default
+  github:
+    tenant-requests:
+      active: true
+      contentType: json
+      events:
+      - push
+      id: 0
+      owner: ""
+      repositories:
+      - names:
+        - multi-tenant-saas-poc
+        owner: Neeraj-2806
+      repository: ""
+      webhook:
+        endpoint: /push
+        method: POST
+        port: "12000"
+        url: ""
+      webhookSecret:
+        key: secret
+        name: github-webhook-secret
+  service:
+    ports:
+    - port: 12000
+      targetPort: 12000
+status:
+  conditions:
+  - lastTransitionTime: "2026-12-12T06:09:52Z"
+    status: "True"
+    type: Deployed
+  - lastTransitionTime: "2026-12-12T06:09:52Z"
+    status: "True"
+    type: SourcesProvided
